@@ -173,6 +173,7 @@ kbd{font-family:inherit;border:1px solid var(--line);border-radius:4px;padding:0
 <div id="app"><p class="small" style="text-align:center;padding:48px 0">正在加载词库…</p></div>
 <div class="foot"><span id="syncNote">进度保存在这台设备的浏览器里</span><br>释义是按各章主题自编的简短中文，背的时候以书为准</div>
 <details id="ghBox" hidden><summary>多设备同步（用你的 GitHub）</summary><div id="ghPanel"></div></details>
+<details id="codeBox"><summary>进度码：把记录搬到别的版本或设备</summary><div id="codePanel"></div></details>
 <details><summary>使用说明 · 重新开始</summary>
 <p>先在「章节」里勾选要刷的章，点「开始刷词」。每个词四选一：选对记为「会」，选错或点「不会／不确定」就进错词本。拿不准就选「不确定」，别靠猜。</p>
 <p>错词本里的词要连续两轮复习都答对，才算「已巩固」；中途答错会重新计数。导出的 TXT 按章节、页码排好，可以直接对着书背。</p>
@@ -587,11 +588,68 @@ async function connectGh(){
     backend=githubBackend(tok,g.id);renderGh();await syncNow();
   }catch(e){ghStatus(e&&e.fatal?e.msg+'：检查是否把 ghp_ 开头的整串都复制了，生成时有没有勾选 gist；不行就重新生成一个':(e&&e.msg||'连接失败，稍后再试'),true);$('ghConnect').disabled=false}
 }
+// 进度码：每条记录 6 个字符（3 位 36 进制编号 + 首测结果 + 错误次数 + 连对轮数），只含数字和小写字母，方便用微信发给自己
+const CODE_HEAD='ysks1-';
+function makeCode(){
+  const ids=Object.keys(state.records).map(Number).filter(id=>BY_ID.has(id)).sort((a,b)=>a-b);
+  const body=ids.map(id=>{const r=state.records[id];return id.toString(36).padStart(3,'0')+(r.first===null?'0':r.first?'2':'1')+Math.min(35,r.errors).toString(36)+Math.min(2,r.streak)}).join('');
+  return{code:CODE_HEAD+ids.length.toString(36)+'-'+body,count:ids.length};
+}
+function readCode(raw){
+  const s=String(raw||'').toLowerCase().split('').filter(ch=>ch.trim()!=='').join('');
+  const at=s.indexOf(CODE_HEAD);
+  if(at<0)throw'没找到进度码：进度码以 ysks1- 开头';
+  const rest=s.slice(at+CODE_HEAD.length),dash=rest.indexOf('-');
+  const n=dash>0?parseInt(rest.slice(0,dash),36):NaN,body=dash>0?rest.slice(dash+1):'';
+  if(!Number.isInteger(n)||n<0)throw'进度码格式不对，请重新复制一次';
+  if(body.length<n*6)throw'进度码不完整，可能没复制全，请重新复制一次';
+  const recs={};
+  for(let k=0;k<n;k++){
+    const c=body.slice(k*6,k*6+6),id=parseInt(c.slice(0,3),36),e=parseInt(c[4],36),st=Number(c[5]);
+    if(!BY_ID.has(id)||'012'.indexOf(c[3])<0||!Number.isInteger(e)||!(st>=0&&st<=2))throw'进度码里有看不懂的内容，请重新复制一次';
+    recs[id]={first:c[3]==='0'?null:c[3]==='2',errors:e,streak:st};
+  }
+  return recs;
+}
+function codeStatus(msg,bad){const el=$('codeStatus');el.textContent=msg;el.className='status'+(bad?' warn':'')}
+function renderCode(){
+  const n=Object.keys(state.records).length;
+  $('codePanel').innerHTML=`<p>在原来的地方点「复制进度码」，发给自己（比如微信「文件传输助手」）；再到新的地方，粘贴到下面的框里点「导入」。导入是合并：已有的记录不会被覆盖，同一个词两边结果不同时按「答错」保留。</p>`+
+  `<button class="secondary wide" id="codeCopy" ${n?'':'disabled'}>${n?`复制进度码（${n} 条记录）`:'这里还没有记录可以复制'}</button>`+
+  `<textarea class="field" id="codeOut" rows="3" spellcheck="false" aria-label="进度码" hidden></textarea>`+
+  `<textarea class="field" id="codeIn" rows="3" spellcheck="false" autocomplete="off" placeholder="在这里粘贴进度码（以 ysks1- 开头）" aria-label="粘贴进度码"></textarea>`+
+  `<button class="primary" id="codeImport">导入</button><p class="status" id="codeStatus"></p>`;
+  $('codeCopy').onclick=async()=>{
+    const{code,count}=makeCode(),out=$('codeOut');
+    out.hidden=false;out.value=code;
+    try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(code);codeStatus(`已复制 ${count} 条记录的进度码，去微信发给自己吧`,false);return}}catch(e){}
+    try{out.focus();out.setSelectionRange(0,code.length);if(document.execCommand('copy')){codeStatus(`已复制 ${count} 条记录的进度码，去微信发给自己吧`,false);return}}catch(e){}
+    codeStatus('没能自动复制：请长按上面框里的文字，全选后拷贝',true);
+  };
+  $('codeImport').onclick=()=>{
+    let recs;
+    try{recs=readCode($('codeIn').value)}catch(msg){codeStatus(String(msg),true);return}
+    let added=0,changed=0;
+    for(const id of Object.keys(recs)){
+      const before=state.records[id],m=mergeRec(before,recs[id]);
+      if(!before)added++;else if(before.first!==m.first||before.errors!==m.errors||before.streak!==m.streak)changed++;
+      state.records[id]=m;
+    }
+    if(!added&&!changed){codeStatus(`进度码里的 ${Object.keys(recs).length} 条记录这里都已经有了`,false);return}
+    state.t=Date.now();save();render();scheduleSync();
+    $('codeIn').value='';
+    const note=backend?`，会自动同步到${backend.name}`:'';
+    renderCode();
+    codeStatus(`导入好了：新增 ${added} 条，更新 ${changed} 条${note}`,false);
+  };
+}
 const flush=()=>{if(syncTimer)syncNow()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
 window.addEventListener('pagehide',flush);
 render();
 if(!inClaude){$('ghBox').hidden=false;renderGh()}
+renderCode();
+$('codeBox').addEventListener('toggle',()=>{if(!$('codeBox').open)return;const n=Object.keys(state.records).length,b=$('codeCopy');b.disabled=!n;b.textContent=n?`复制进度码（${n} 条记录）`:'这里还没有记录可以复制'});
 (async()=>{
   const cb=await claudeBackend();
   if(cb){backend=cb;syncNow();return}
