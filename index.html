@@ -10,7 +10,7 @@
 <meta name="description" content="按 22 个话题章节刷 3674 个雅思词条，四选一摸底，错词按章节页码导出 TXT。"><link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <title>雅思词汇快刷</title>
-<meta name="claude:search" content="雅思词汇刷词工具，按 22 个话题章节收录 3674 个词条。先勾选章节，再对每个英文单词做四选一选中文释义，答错或不确定的词进入错词本，连续两轮答对才算巩固。界面是简洁的卡片式单词测验，类似百词斩的快速摸底，可把错词本按章节和页码导出为 TXT。">
+<meta name="claude:search" content="雅思词汇刷词工具，按 22 个话题章节收录 3674 个词条。先勾选章节，再对每个英文单词做四选一选中文释义，答错或不确定的词进入错词本，连续两轮答对才算巩固。单词旁有小喇叭可听读音，每到一个新词自动朗读一遍，方便跟读。界面是简洁的卡片式单词测验，类似百词斩的快速摸底，可把错词本按章节和页码导出为 TXT。">
 <style>
 :root{
   color-scheme:light;
@@ -99,9 +99,15 @@ nav button[aria-pressed=true]{color:var(--accent);background:var(--surface);box-
 .toolbar{display:flex;justify-content:space-between;align-items:center;margin-top:9px}
 .ghost{border:0;background:transparent;color:var(--muted);font-size:13px;padding:4px 2px}
 .ghost b{color:var(--accent)}
+.toggles{display:flex;gap:14px}
 .question{padding:22px 0 18px;text-align:center}
 .eyebrow{font-size:13px;color:var(--muted)}
-h2.word{font-family:Georgia,"Times New Roman",serif;font-weight:500;overflow-wrap:anywhere;font-size:clamp(32px,8vw,46px);line-height:1.2;margin:10px 0 8px}
+.wordline{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0 8px}
+.wordline.has-say::before{content:'';flex:0 0 44px}
+h2.word{font-family:Georgia,"Times New Roman",serif;font-weight:500;overflow-wrap:anywhere;min-width:0;font-size:clamp(32px,8vw,46px);line-height:1.2;margin:0}
+.say{flex:0 0 44px;height:44px;border:0;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;padding:0;transition:background .15s,color .15s}
+.say svg{width:22px;height:22px}
+.say.on{background:var(--accent);color:var(--accent-ink)}
 .question p{font-size:14px;color:var(--muted);margin:0}
 .options{display:grid;gap:10px}
 .option{text-align:left;width:100%;display:flex;align-items:center;gap:13px;padding:15px 15px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);min-height:62px;font-size:17px;line-height:1.45;box-shadow:var(--shadow)}
@@ -162,6 +168,7 @@ details code{font-size:13px;background:var(--chip);border-radius:4px;padding:0 4
 .status.warn{color:var(--bad)}
 kbd{font-family:inherit;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:12px}
 @media(min-width:700px){main{padding-block-start:32px}.option{min-height:68px}}
+@media(max-width:359px){.wordline.has-say::before{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -178,6 +185,7 @@ kbd{font-family:inherit;border:1px solid var(--line);border-radius:4px;padding:0
 <p>先在「章节」里勾选要刷的章，点「开始刷词」。每个词四选一：选对记为「会」，选错或点「不会／不确定」就进错词本。拿不准就选「不确定」，别靠猜。</p>
 <p>错词本里的词要连续两轮复习都答对，才算「已巩固」；中途答错会重新计数。导出的 TXT 按章节、页码排好，可以直接对着书背。</p>
 <p>同一个词在书里出现在不同章节时，按各章的意思分开出题，题目上会标出章节和页码。在电脑上可以用键盘：<kbd>1</kbd>–<kbd>4</kbd> 选答案，<kbd>0</kbd> 不确定，<kbd>空格</kbd> 下一个。</p>
+<p>单词旁边的小喇叭点一下读一遍；每到一个新词会自动读一遍，方便跟读。不想出声时，把刷词页上方的「自动发音」关掉。读音用的是手机或电脑自带的英文朗读；没有声音时，检查一下音量和手机的静音键。</p>
 <div class="row"><button class="secondary danger" id="clearBtn">清空全部进度</button></div>
 <p class="detail-note" id="resetNote">会删除所有答题记录和错词本，无法恢复。重要记录请先导出。</p>
 </details>
@@ -203,7 +211,7 @@ const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function senseTokens(s){return s.replace(/[a-z.()\[\]（）]/gi,'').split(/[，；、/：\s]+/).map(x=>x.replace(/的$/,'')).filter(x=>x.length>=2)}
 const TOKENS=new Map(WORDS.map(w=>[w.id,senseTokens(w.mean)]));
-function fresh(){return{version:1,t:0,c:0,records:{},sel:[],order:'random',main:null,review:null,mode:'main',screen:'home',settings:{auto:true},listCh:0,exportKind:'wrong'}}
+function fresh(){return{version:1,t:0,c:0,records:{},sel:[],order:'random',main:null,review:null,mode:'main',screen:'home',settings:{auto:true,say:true},listCh:0,exportKind:'wrong'}}
 let state=fresh(),storageOK=true;
 function validQueue(q){return !!q&&Array.isArray(q.queue)&&q.queue.every(id=>BY_ID.has(id))&&Number.isInteger(q.at)&&q.at>=0&&q.at<=q.queue.length}
 function tidyQueue(q){if(!validQueue(q))return null;if(!Number.isInteger(q.ack))q.ack=-1;const id=q.queue[q.at];if(q.options&&!(Array.isArray(q.options)&&q.options.includes(id)&&q.options.every(x=>BY_ID.has(x)))){q.options=null;q.answer=null}if(!q.options)q.answer=null;return q}
@@ -216,7 +224,7 @@ try{
     s.main=tidyQueue(s.main);s.review=tidyQueue(s.review);
     s.mode=s.mode==='review'&&s.review?'review':'main';
     s.screen=s.screen==='list'||s.screen==='export'?'list':s.screen==='quiz'&&s[s.mode]?'quiz':'home';
-    s.settings={auto:s.settings?s.settings.auto!==false:true};
+    s.settings={auto:s.settings?s.settings.auto!==false:true,say:s.settings?s.settings.say!==false:true};
     s.order=s.order==='page'?'page':'random';
     s.listCh=CH_NAME.has(s.listCh)?s.listCh:0;
     s.exportKind='wrong';
@@ -282,10 +290,45 @@ function answer(selected){
 }
 function next(){const s=active();if(!s||!s.answer)return;cancelAdvance();s.at++;s.answer=null;s.options=null;save();render()}
 function toggleAuto(){state.settings.auto=!state.settings.auto;cancelAdvance();save();render()}
+// 发音：用手机或电脑自带的英文朗读（speechSynthesis）。Claude 里的网页不能加载外部音频，所以不用在线词典的录音。
+const TTS=window.speechSynthesis&&window.SpeechSynthesisUtterance?window.speechSynthesis:null;
+try{if(TTS&&navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}  // iPhone 开着静音键也尽量出声（Safari 17+）
+const SAY_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+let voice=null,remoteFailed=false,utter=null,saying=null,lastSaid=null;
+// 优先挑音质好的美式声音；挑不到就只指定 en-US，让系统用默认的英文声音（避开 iPhone 上那些搞怪声音）
+function pickVoice(){
+  const vs=TTS.getVoices().filter(v=>/^en[-_]US/i.test(v.lang)&&(v.localService||!remoteFailed));
+  for(const re of [/natural|neural|premium|enhanced/i,/^Google US English$/i,/^Samantha/i]){const v=vs.find(v=>re.test(v.name));if(v)return v}
+  return null;
+}
+function sayMark(){const b=$('sayBtn');if(b)b.classList.toggle('on',!!saying&&b.dataset.word===saying.text)}
+function say(word){
+  if(!TTS)return;
+  if(TTS.speaking||TTS.pending)TTS.cancel();
+  const u=new SpeechSynthesisUtterance(word),v=voice||(voice=pickVoice());
+  u.lang='en-US';u.rate=.9;if(v)u.voice=v;
+  let started=false;
+  const retry=()=>{remoteFailed=true;voice=pickVoice();say(word)};
+  const done=()=>{if(saying===u)saying=null;if(utter===u)utter=null;sayMark()};
+  u.onstart=()=>{started=true;if(utter===u){saying=u;sayMark()}};
+  u.onend=done;
+  u.onerror=e=>{const mine=utter===u;done();if(mine&&v&&!v.localService&&!started&&!/interrupted|canceled|not-allowed/.test(e.error))retry()};
+  utter=u;TTS.speak(u);
+  // 在线声音（比如 Chrome 的 Google 声音）2 秒还没开口，就改用本机自带的声音
+  if(v&&!v.localService)setTimeout(()=>{if(utter===u&&!started)retry()},2000);
+}
+function toggleSay(){state.settings.say=!state.settings.say;if(!state.settings.say&&TTS)TTS.cancel();save();render()}
+if(TTS){
+  // iPhone 要求第一次朗读发生在点按里：第一次点页面时先“无声地读一下”，之后自动发音才能出声
+  const unlock=()=>{document.removeEventListener('click',unlock);if(!TTS.speaking&&!TTS.pending){const u=new SpeechSynthesisUtterance(' ');u.volume=0;TTS.speak(u)}};
+  document.addEventListener('click',unlock);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)TTS.cancel()});
+}
 function checkpointDue(){const s=active();return !!s&&state.screen==='quiz'&&s.queue.length>BATCH&&s.at>0&&s.at<s.queue.length&&s.at%BATCH===0&&s.ack!==s.at&&!s.answer}
 function ackCheckpoint(){const s=active();if(s)s.ack=s.at;save()}
 function clearAll(){cancelAdvance();state=fresh();state.t=state.c=Date.now();try{localStorage.removeItem(KEY)}catch(e){}save();render();scheduleSync()}
 function render(){
+  const said=lastSaid;lastSaid=null;  // 离开刷词页再回来，也算进入新词
   $('wrongCount').textContent=pending().length;
   const scr=state.screen;
   $('homeBtn').setAttribute('aria-pressed',String(scr==='home'));
@@ -298,7 +341,7 @@ function render(){
   if(!s)return renderNoQuiz();
   if(s.at>=s.queue.length)return renderEnd();
   if(checkpointDue())return renderCheckpoint();
-  return renderQuiz(s);
+  return renderQuiz(s,said);
 }
 function miniBar(st){const f=x=>(x/st.total*100).toFixed(1)+'%';return`<span class="minibar" aria-hidden="true"><i class="k" style="width:${f(st.known)}"></i><i class="c" style="width:${f(st.cons)}"></i><i class="p" style="width:${f(st.pending)}"></i></span>`}
 function renderHome(){
@@ -326,17 +369,18 @@ function renderNoQuiz(){
   $('app').innerHTML=`<div class="empty"><h2>还没开始刷</h2><p>先到「章节」里选几章，再点「开始刷词」。</p><button class="primary" id="toHome">去选章节</button></div>`;
   $('toHome').onclick=()=>go('home');
 }
-function renderQuiz(s){
+function renderQuiz(s,said){
   const n=pending().length;
   const w=BY_ID.get(s.queue[s.at]);
+  const key=state.mode+':'+s.at+':'+w.id;
   if(!s.options){s.options=optionsFor(w);save()}
   const answered=!!s.answer,progress=s.at+(answered?1:0);
   const others=(SENSES.get(w.word)||[]).filter(x=>x.id!==w.id);
   const title=state.mode==='main'?(s.retest?'重测':'刷词'):'错词复习';
   $('app').innerHTML=`<div class="summary"><span>${title} <strong>${progress}</strong> / ${s.queue.length}</span><span>${state.mode==='main'?`错词本 ${n} 词`:'连续两轮答对即巩固'}</span></div>`+
   `<div class="bar" role="progressbar" aria-label="本轮进度" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="${s.queue.length}"><span style="width:${progress/s.queue.length*100}%"></span></div>`+
-  `<div class="toolbar"><button class="ghost" id="backHome">‹ 章节</button><button class="ghost" id="autoBtn" aria-pressed="${state.settings.auto}">答对自动下一题：<b>${state.settings.auto?'开':'关'}</b></button></div>`+
-  `<section class="question"><span class="eyebrow">Ch${w.ch} ${CH_NAME.get(w.ch)} · 第 ${pad3(w.page)} 页</span><h2 class="word">${escapeHtml(w.word)}</h2><p>选择对应的中文释义</p></section>`+
+  `<div class="toolbar"><button class="ghost" id="backHome">‹ 章节</button><span class="toggles">${TTS?`<button class="ghost" id="sayAutoBtn" aria-pressed="${state.settings.say}">自动发音：<b>${state.settings.say?'开':'关'}</b></button>`:''}<button class="ghost" id="autoBtn" aria-pressed="${state.settings.auto}">答对自动下一题：<b>${state.settings.auto?'开':'关'}</b></button></span></div>`+
+  `<section class="question"><span class="eyebrow">Ch${w.ch} ${CH_NAME.get(w.ch)} · 第 ${pad3(w.page)} 页</span><div class="wordline${TTS?' has-say':''}"><h2 class="word">${escapeHtml(w.word)}</h2>${TTS?`<button class="say" id="sayBtn" data-word="${escapeHtml(w.word)}" aria-label="朗读 ${escapeHtml(w.word)}" title="听发音">${SAY_ICON}</button>`:''}</div><p>选择对应的中文释义</p></section>`+
   `<div class="options">${s.options.map((id,i)=>{const c=BY_ID.get(id);const cls=answered?(id===w.id?'correct':id===s.answer.selected?'wrong':'dim'):'';return`<button class="option ${cls}" data-choice="${id}" ${answered?'disabled':''}><span class="letter">${answered&&id===w.id?'✓':answered&&id===s.answer.selected?'×':'ABCD'[i]}</span><span>${escapeHtml(c.mean)}</span></button>`}).join('')}</div>`+
   (answered?`<section class="feedback" aria-live="polite"><h3 class="${s.answer.correct?'ok':'bad'}">${s.answer.correct?(state.mode==='main'?'答对了':record(w.id).streak>=2?'答对了 · 已巩固':'答对了 · 再复习一轮'):(s.answer.selected===null?'已记入错词本':'答错了 · 已记入错词本')}</h3><p><strong>${escapeHtml(w.word)}</strong>　${escapeHtml(w.mean)}</p>${others.length?`<p class="also">书里另见：${others.map(o=>`Ch${o.ch} 第${pad3(o.page)}页 ${escapeHtml(o.mean)}`).join('；')}</p>`:''}</section><button class="primary" id="nextBtn">${s.at===s.queue.length-1?'查看本轮结果':'下一个单词'}</button>`:'<button class="unknown" id="unknownBtn">不会／不确定，记入错词本</button>');
   $('app').querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>answer(Number(b.dataset.choice)));
@@ -344,6 +388,15 @@ function renderQuiz(s){
   if($('nextBtn'))$('nextBtn').onclick=next;
   $('autoBtn').onclick=toggleAuto;
   $('backHome').onclick=()=>go(state.mode==='review'?'list':'home');
+  lastSaid=key;
+  if(TTS){
+    $('sayBtn').onclick=()=>say(w.word);
+    $('sayAutoBtn').onclick=toggleSay;
+    sayMark();
+    // 每进入一个新词自动读一遍；只是重画同一个词（比如刚答完题）不再读。刚打开页面、还没点过时浏览器不让出声，就先不读
+    const canPlay=!navigator.userActivation||navigator.userActivation.hasBeenActive;
+    if(!answered&&state.settings.say&&key!==said&&canPlay)say(w.word);
+  }
 }
 function renderCheckpoint(){
   const s=active(),isMain=state.mode==='main';
