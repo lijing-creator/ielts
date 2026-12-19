@@ -108,6 +108,9 @@ h2.word{font-family:Georgia,"Times New Roman",serif;font-weight:500;overflow-wra
 .say{flex:0 0 44px;height:44px;border:0;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;padding:0;transition:background .15s,color .15s}
 .say svg{width:22px;height:22px}
 .say.on{background:var(--accent);color:var(--accent-ink)}
+.say.wait{animation:saywait 1s ease-in-out infinite}
+@keyframes saywait{50%{opacity:.4}}
+.question .say-hint{font-size:13px;color:var(--bad);margin:0 0 6px;line-height:1.5}
 .question p{font-size:14px;color:var(--muted);margin:0}
 .options{display:grid;gap:10px}
 .option{text-align:left;width:100%;display:flex;align-items:center;gap:13px;padding:15px 15px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);min-height:62px;font-size:17px;line-height:1.45;box-shadow:var(--shadow)}
@@ -169,7 +172,7 @@ details code{font-size:13px;background:var(--chip);border-radius:4px;padding:0 4
 kbd{font-family:inherit;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:12px}
 @media(min-width:700px){main{padding-block-start:32px}.option{min-height:68px}}
 @media(max-width:359px){.wordline.has-say::before{display:none}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -185,7 +188,7 @@ kbd{font-family:inherit;border:1px solid var(--line);border-radius:4px;padding:0
 <p>先在「章节」里勾选要刷的章，点「开始刷词」。每个词四选一：选对记为「会」，选错或点「不会／不确定」就进错词本。拿不准就选「不确定」，别靠猜。</p>
 <p>错词本里的词要连续两轮复习都答对，才算「已巩固」；中途答错会重新计数。导出的 TXT 按章节、页码排好，可以直接对着书背。</p>
 <p>同一个词在书里出现在不同章节时，按各章的意思分开出题，题目上会标出章节和页码。在电脑上可以用键盘：<kbd>1</kbd>–<kbd>4</kbd> 选答案，<kbd>0</kbd> 不确定，<kbd>空格</kbd> 下一个。</p>
-<p>单词旁边的小喇叭点一下读一遍；每到一个新词会自动读一遍，方便跟读。不想出声时，把刷词页上方的「自动发音」关掉。读音用的是手机或电脑自带的英文朗读；没有声音时，检查一下音量和手机的静音键。</p>
+<p>单词旁边的小喇叭点一下读一遍；每到一个新词会自动读一遍，方便跟读。不想出声时，把刷词页上方的「自动发音」关掉。读音用的是手机或电脑自带的英文朗读；电脑上刚打开页面时，英文声音要加载一下，第一个词可能晚一两秒（喇叭会闪）。没有声音时，检查一下音量和手机的静音键。</p>
 <div class="row"><button class="secondary danger" id="clearBtn">清空全部进度</button></div>
 <p class="detail-note" id="resetNote">会删除所有答题记录和错词本，无法恢复。重要记录请先导出。</p>
 </details>
@@ -294,35 +297,66 @@ function toggleAuto(){state.settings.auto=!state.settings.auto;cancelAdvance();s
 const TTS=window.speechSynthesis&&window.SpeechSynthesisUtterance?window.speechSynthesis:null;
 try{if(TTS&&navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}  // iPhone 开着静音键也尽量出声（Safari 17+）
 const SAY_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-let voice=null,remoteFailed=false,utter=null,saying=null,lastSaid=null;
+let voice=null,voiceBroken=false,utter=null,saying=null,lastSaid=null;
+let voiceWait=0,waitingWord=null,delayedWord=null,delayTimer=0;  // voiceWait：0 还没等过，1 正在等英文声音加载，2 不再等
+const englishVoices=()=>TTS.getVoices().filter(v=>/^en([-_]|$)/i.test(v.lang));
 // 优先挑音质好的美式声音；挑不到就只指定 en-US，让系统用默认的英文声音（避开 iPhone 上那些搞怪声音）
 function pickVoice(){
-  const vs=TTS.getVoices().filter(v=>/^en[-_]US/i.test(v.lang)&&(v.localService||!remoteFailed));
-  for(const re of [/natural|neural|premium|enhanced/i,/^Google US English$/i,/^Samantha/i]){const v=vs.find(v=>re.test(v.name));if(v)return v}
-  return null;
+  const us=englishVoices().filter(v=>/^en[-_]US/i.test(v.lang)&&(v.localService||!voiceBroken));
+  for(const re of [/natural|neural|premium|enhanced/i,/^Google US English$/i,/^Samantha/i]){const v=us.find(v=>re.test(v.name));if(v)return v}
+  return voiceBroken?us[0]||null:null;
 }
-function sayMark(){const b=$('sayBtn');if(b)b.classList.toggle('on',!!saying&&b.dataset.word===saying.text)}
+// 喇叭：正在读时变成实心，等声音加载时轻轻闪；这个浏览器根本没有英文声音时，在单词下面提示一句
+function sayMark(){
+  const b=$('sayBtn'),h=$('sayHint');
+  if(h)h.hidden=!(voiceWait===2&&!englishVoices().length);
+  if(!b)return;
+  const w=b.dataset.word;
+  b.classList.toggle('on',!!saying&&saying.text===w);
+  b.classList.toggle('wait',!saying&&(waitingWord===w||delayedWord===w||!!utter&&utter.text===w));
+}
 function say(word){
   if(!TTS)return;
-  if(TTS.speaking||TTS.pending)TTS.cancel();
+  clearTimeout(delayTimer);delayedWord=null;
+  // Chrome、Edge 刚打开页面时，英文声音（多是在线声音）要过一会儿才加载好，这时去读会没声音：先等它，最多 3 秒
+  if(!englishVoices().length&&voiceWait<2){
+    waitingWord=word;
+    if(!voiceWait){voiceWait=1;setTimeout(()=>{voiceWait=2;flushWait()},3000)}
+    sayMark();return;
+  }
+  waitingWord=null;
+  if(TTS.speaking||TTS.pending){
+    // 上一个词还没读完：先停掉，稍等一下再读新词（Chrome、Edge 停掉后马上读，新词有时会被吞掉）
+    TTS.cancel();delayedWord=word;
+    delayTimer=setTimeout(()=>{delayedWord=null;speakNow(word)},150);
+  }else speakNow(word);
+  sayMark();
+}
+function flushWait(){const w=waitingWord;waitingWord=null;if(w)say(w);else sayMark()}
+function onVoices(){voice=pickVoice();if(englishVoices().length&&voiceWait<2){voiceWait=2;flushWait()}}
+function speakNow(word){
   const u=new SpeechSynthesisUtterance(word),v=voice||(voice=pickVoice());
   u.lang='en-US';u.rate=.9;if(v)u.voice=v;
   let started=false;
-  const retry=()=>{remoteFailed=true;voice=pickVoice();say(word)};
   const done=()=>{if(saying===u)saying=null;if(utter===u)utter=null;sayMark()};
   u.onstart=()=>{started=true;if(utter===u){saying=u;sayMark()}};
   u.onend=done;
-  u.onerror=e=>{const mine=utter===u;done();if(mine&&v&&!v.localService&&!started&&!/interrupted|canceled|not-allowed/.test(e.error))retry()};
-  utter=u;TTS.speak(u);
-  // 在线声音（比如 Chrome 的 Google 声音）2 秒还没开口，就改用本机自带的声音
-  if(v&&!v.localService)setTimeout(()=>{if(utter===u&&!started)retry()},2000);
+  // 在线声音连不上时，如果电脑装了美式英文声音，就改用本机的
+  u.onerror=e=>{const mine=utter===u;done();if(mine&&v&&!v.localService&&!started&&!/interrupted|canceled|not-allowed/.test(e.error)&&englishVoices().some(x=>x.localService&&/^en[-_]US/i.test(x.lang))){voiceBroken=true;voice=pickVoice();speakNow(word)}};
+  utter=u;
+  if(TTS.paused)TTS.resume();
+  TTS.speak(u);
+  sayMark();
 }
-function toggleSay(){state.settings.say=!state.settings.say;if(!state.settings.say&&TTS)TTS.cancel();save();render()}
+function stopSay(){waitingWord=delayedWord=null;clearTimeout(delayTimer);TTS.cancel();sayMark()}
+function toggleSay(){state.settings.say=!state.settings.say;if(!state.settings.say&&TTS)stopSay();save();render()}
 if(TTS){
+  TTS.getVoices();  // 让浏览器一打开页面就开始加载声音列表
+  if(TTS.addEventListener)TTS.addEventListener('voiceschanged',onVoices);else TTS.onvoiceschanged=onVoices;
   // iPhone 要求第一次朗读发生在点按里：第一次点页面时先“无声地读一下”，之后自动发音才能出声
   const unlock=()=>{document.removeEventListener('click',unlock);if(!TTS.speaking&&!TTS.pending){const u=new SpeechSynthesisUtterance(' ');u.volume=0;TTS.speak(u)}};
   document.addEventListener('click',unlock);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)TTS.cancel()});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSay()});
 }
 function checkpointDue(){const s=active();return !!s&&state.screen==='quiz'&&s.queue.length>BATCH&&s.at>0&&s.at<s.queue.length&&s.at%BATCH===0&&s.ack!==s.at&&!s.answer}
 function ackCheckpoint(){const s=active();if(s)s.ack=s.at;save()}
@@ -380,7 +414,7 @@ function renderQuiz(s,said){
   $('app').innerHTML=`<div class="summary"><span>${title} <strong>${progress}</strong> / ${s.queue.length}</span><span>${state.mode==='main'?`错词本 ${n} 词`:'连续两轮答对即巩固'}</span></div>`+
   `<div class="bar" role="progressbar" aria-label="本轮进度" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="${s.queue.length}"><span style="width:${progress/s.queue.length*100}%"></span></div>`+
   `<div class="toolbar"><button class="ghost" id="backHome">‹ 章节</button><span class="toggles">${TTS?`<button class="ghost" id="sayAutoBtn" aria-pressed="${state.settings.say}">自动发音：<b>${state.settings.say?'开':'关'}</b></button>`:''}<button class="ghost" id="autoBtn" aria-pressed="${state.settings.auto}">答对自动下一题：<b>${state.settings.auto?'开':'关'}</b></button></span></div>`+
-  `<section class="question"><span class="eyebrow">Ch${w.ch} ${CH_NAME.get(w.ch)} · 第 ${pad3(w.page)} 页</span><div class="wordline${TTS?' has-say':''}"><h2 class="word">${escapeHtml(w.word)}</h2>${TTS?`<button class="say" id="sayBtn" data-word="${escapeHtml(w.word)}" aria-label="朗读 ${escapeHtml(w.word)}" title="听发音">${SAY_ICON}</button>`:''}</div><p>选择对应的中文释义</p></section>`+
+  `<section class="question"><span class="eyebrow">Ch${w.ch} ${CH_NAME.get(w.ch)} · 第 ${pad3(w.page)} 页</span><div class="wordline${TTS?' has-say':''}"><h2 class="word">${escapeHtml(w.word)}</h2>${TTS?`<button class="say" id="sayBtn" data-word="${escapeHtml(w.word)}" aria-label="朗读 ${escapeHtml(w.word)}" title="听发音">${SAY_ICON}</button>`:''}</div>${TTS?'<p class="say-hint" id="sayHint" hidden>这里没有英文朗读声音，所以读不出来。换用电脑上的 Chrome 或 Edge 浏览器，或者用手机打开，就能听到。</p>':''}<p>选择对应的中文释义</p></section>`+
   `<div class="options">${s.options.map((id,i)=>{const c=BY_ID.get(id);const cls=answered?(id===w.id?'correct':id===s.answer.selected?'wrong':'dim'):'';return`<button class="option ${cls}" data-choice="${id}" ${answered?'disabled':''}><span class="letter">${answered&&id===w.id?'✓':answered&&id===s.answer.selected?'×':'ABCD'[i]}</span><span>${escapeHtml(c.mean)}</span></button>`}).join('')}</div>`+
   (answered?`<section class="feedback" aria-live="polite"><h3 class="${s.answer.correct?'ok':'bad'}">${s.answer.correct?(state.mode==='main'?'答对了':record(w.id).streak>=2?'答对了 · 已巩固':'答对了 · 再复习一轮'):(s.answer.selected===null?'已记入错词本':'答错了 · 已记入错词本')}</h3><p><strong>${escapeHtml(w.word)}</strong>　${escapeHtml(w.mean)}</p>${others.length?`<p class="also">书里另见：${others.map(o=>`Ch${o.ch} 第${pad3(o.page)}页 ${escapeHtml(o.mean)}`).join('；')}</p>`:''}</section><button class="primary" id="nextBtn">${s.at===s.queue.length-1?'查看本轮结果':'下一个单词'}</button>`:'<button class="unknown" id="unknownBtn">不会／不确定，记入错词本</button>');
   $('app').querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>answer(Number(b.dataset.choice)));
