@@ -132,6 +132,24 @@ nav.four #wrongCount{font-size:12px}
 .wcard .en{font-family:Georgia,"Times New Roman",serif;font-size:17px;font-weight:400}
 .wcard dd b.en{font-weight:700;font-size:16px}
 .wcard mark{background:var(--accent-soft);color:var(--accent);border-radius:4px;padding:0 3px}
+.personal{border-top:1px solid var(--line);margin-top:14px;padding-top:8px}
+.noteHead,.noteRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.noteHead{font-size:14px;font-weight:650}
+.noteAction{border:0;background:none;color:var(--accent);font-size:14px;padding:8px 6px;min-height:40px}
+.noteHead .noteAction{border-radius:10px;background:var(--accent-soft);padding-inline:12px;font-weight:600}
+.noteItem{margin-top:8px;padding:12px 13px 4px;border-radius:10px;background:var(--surface-2);color:var(--text);font-size:15px}
+.noteItem .noteText,#notePreview{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+.noteWord{font-size:17px;color:var(--accent);display:block;margin-bottom:4px}
+.noteRow{font-size:12px;color:var(--muted);flex-wrap:wrap;gap:0 6px}
+#notesBook .noteItem{background:var(--surface);border:1px solid var(--line)}
+#noteDialog{width:min(440px,calc(100% - 28px));max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:18px;padding:20px;background:var(--surface);color:var(--text);box-shadow:0 20px 70px #0003}
+#noteDialog::backdrop{background:#0c183b66}
+#noteDialog h2{margin:4px 0 12px;font-size:23px;overflow-wrap:anywhere}
+#noteInput{resize:vertical;line-height:1.55;min-height:116px;max-height:42dvh}
+#notePreview{max-height:35dvh;overflow:auto;border-radius:10px;background:var(--surface-2);padding:12px}
+#noteDialog .row button{flex:1;min-height:46px;margin:0;font-size:15px;padding:10px}
+#noteOK.remove{background:var(--bad);color:var(--surface)}
+#noteError{color:var(--bad);font-size:14px;line-height:1.6}
 .dock .row{margin-top:0}
 .dock .row .secondary{min-height:52px;border-radius:12px;font-size:16px}
 .question{padding:22px 0 18px;text-align:center}
@@ -217,6 +235,9 @@ kbd{font-family:inherit;border:1px solid var(--line);border-radius:4px;padding:0
 <nav aria-label="页面" id="nav"><button id="todayBtn" aria-pressed="false" hidden>今日</button><button id="homeBtn" aria-pressed="true">章节</button><button id="quizBtn" aria-pressed="false">刷词</button><button id="wrongBtn" aria-pressed="false">错词本 <span id="wrongCount">0</span></button></nav>
 <div id="app"><p class="small" style="text-align:center;padding:48px 0">正在加载词库…</p></div>
 <div class="foot"><span id="syncNote" role="status">进度保存在这台设备的浏览器里</span><br>释义是按各章主题自编的简短中文，背的时候以书为准</div>
+<details id="notesBook" hidden><summary>我的备注（<span id="noteCount">0</span> 条）</summary>
+<input id="noteSearch" class="field" type="search" aria-label="搜索我的备注" placeholder="搜索单词或备注内容">
+<div id="noteResults"></div></details>
 <details id="ghBox" hidden><summary>多设备同步（用你的 GitHub）</summary><div id="ghPanel"></div></details>
 <details id="codeBox"><summary>进度码（仅刷词和错词本）</summary><div id="codePanel"></div></details>
 <details><summary>使用说明 · 重新开始</summary>
@@ -226,9 +247,17 @@ kbd{font-family:inherit;border:1px solid var(--line);border-radius:4px;padding:0
 <p>同一个词在书里出现在不同章节时，按各章的意思分开出题，题目上会标出章节和页码。在电脑上可以用键盘：<kbd>1</kbd>–<kbd>4</kbd> 选答案，<kbd>0</kbd> 不确定，<kbd>空格</kbd> 下一个。</p>
 <p>单词旁边的小喇叭点一下读一遍；每到一个新词会自动读一遍，方便跟读。不想出声时，把刷词页上方的「自动发音」关掉。<span id="sayHelp" hidden>计划里的词用的是微软声音的录音，其他词</span><span id="sayHelp0">读音</span>用的是手机或电脑自带的英文朗读；电脑上刚打开页面时，英文声音要加载一下，第一个词可能晚一两秒（喇叭会闪）。没有声音时，检查一下音量和手机的静音键。</p>
 <div class="row"><button class="secondary danger" id="clearBtn">清空全部进度</button></div>
-<p class="detail-note" id="resetNote">会删除所有答题记录和错词本，无法恢复。重要记录请先导出。每日计划不受影响。</p>
+<p class="detail-note" id="resetNote">会删除所有答题记录和错词本，无法恢复。重要记录请先导出。每日计划和个人备注不受影响。</p>
 </details>
 </main>
+<dialog id="noteDialog" aria-labelledby="noteTitle noteWord">
+<form id="noteForm">
+<div class="small" id="noteTitle"></div><h2 id="noteWord" lang="en"></h2>
+<textarea class="field" id="noteInput" rows="4" aria-label="我的备注" placeholder="写下联想、易错点，或者自己造个句子…"></textarea>
+<div id="notePreview" hidden></div>
+<p id="noteHint" class="detail-note"></p><p id="noteError" role="alert" hidden></p>
+<div class="row"><button type="button" class="secondary" id="noteCancel">取消</button><button type="submit" class="primary" id="noteOK">保存</button></div>
+</form></dialog>
 <script type="application/json" id="file:vocab.json">[
 {"id":0,"word":"abandon","page":238,"ch":18,"mean":"v. 放弃，抛弃","pos":"v"},
 {"id":1,"word":"abbreviation","page":106,"ch":8,"mean":"n. 缩写，缩略语","pos":"n"},
@@ -8533,6 +8562,7 @@ function arm(btn,label,run){
   btn.timer=setTimeout(()=>{if(armed===btn){btn.textContent=label;armed=null}},4000);
 }
 document.addEventListener('keydown',e=>{
+  if($('noteDialog').open||e.target.closest?.('.personal,#notesBook'))return;
   if(state.screen!=='quiz'&&state.screen!=='plan'||e.metaKey||e.ctrlKey||e.altKey)return;
   const t=e.target;if(t&&(t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.tagName==='INPUT'||t.tagName==='SUMMARY'))return;
   if(state.screen==='plan')return planKey(e);
@@ -8545,7 +8575,7 @@ $('todayBtn').onclick=()=>go('today');
 $('homeBtn').onclick=()=>go('home');
 $('quizBtn').onclick=()=>{cancelAdvance();if(state.mode==='review'&&!(state.review&&state.review.at<state.review.queue.length))state.mode='main';state.screen='quiz';save();render()};
 $('wrongBtn').onclick=()=>go('list');
-$('clearBtn').onclick=()=>arm($('clearBtn'),'清空全部进度',()=>{clearAll();$('resetNote').textContent='已清空全部记录。'});
+$('clearBtn').onclick=()=>arm($('clearBtn'),'清空全部进度',()=>{clearAll();$('resetNote').textContent='已清空刷词记录和错词本。每日计划和个人备注已保留。'});
 // 多设备同步：在 Claude 里打开时存到本人的 Claude 账号；在 GitHub Pages 等普通网页里，可选存到自己 GitHub 的私密 Gist。
 // 每次同步都是「读取 → 合并 → 写回」：两台设备各自刷过的记录都会保留；清空进度用 c（清空时间）区分。
 let backend=null,syncBusy=false,syncDirty=false,syncTimer=0,lastSync=0,refreshTimer=0;
@@ -8597,7 +8627,7 @@ async function syncNow(background=false){
   let retry=true;
   try{
     for(let pass=0;pass<3;pass++){
-      const [progress,daily,copies=[]]=await Promise.race([be.pull(),new Promise((_,no)=>setTimeout(()=>no({}),15000))]);
+      const [progress,daily,copies=[],noteFiles=[]]=await Promise.race([be.pull(),new Promise((_,no)=>setTimeout(()=>no({}),15000))]);
       if(backend!==be)return;
       // 先合并各设备独立的记录，再与旧版使用的共享文件比较，修复并发写入时遗漏的记录。
       const zoneChanged=be.github&&HAS_PLAN&&setStudyZone(daily&&daily.zone);
@@ -8612,6 +8642,7 @@ async function syncNow(background=false){
         }
       }
       const main=mergeRemote(progress),m=HAS_PLAN?mergePlan(daily,be.github):{};
+      const noteWrite=HAS_PLAN?mergeNotes(noteFiles):null;
       if(be.github&&HAS_PLAN&&(!daily||!daily.zone))m.push=true;
       if(main.changed||mainChanged)save();
       if(m.changed||planChanged||zoneChanged){
@@ -8619,20 +8650,20 @@ async function syncNow(background=false){
         if(state.screen==='plan'&&(m.replaced||replaced||zoneChanged))cancelAdvance();
       }
       if(main.changed||mainChanged||(m.changed||planChanged||zoneChanged)&&(state.screen==='today'||state.screen==='plan'))render();
-      if(!main.push&&!m.push)break;
+      if(!main.push&&!m.push&&!noteWrite)break;
       if(pass===2)throw{busy:true};
       if(pass>0)await new Promise(resolve=>setTimeout(resolve,1100));
       if(backend!==be)return;
       await be.push(
         main.push?{v:2,t:state.t,c:state.c||0,r:encodeRecs(state.records)}:null,
-        m.push?planDoc(be.github):null
+        m.push?planDoc(be.github):null,noteWrite
       );
       if(!be.github)break;
       // GitHub 写入后回读并核对，只有共享进度已包含本机数据时才显示成功。
     }
     if(backend!==be)return;
     lastSync=Date.now();
-    const what=HAS_PLAN?'刷词、错词本和「今日」':'刷词和错词本';
+    const what=HAS_PLAN?'刷词、错词本、「今日」和个人备注':'刷词和错词本';
     if(syncTimer||syncDirty)setSync('有新进度等待同步');
     else setSync(`${what}已同步到${be.name} · ${hhmm(lastSync)}`,`已同步 ${new Date(lastSync).toTimeString().slice(0,8)}`,'ok');
   }catch(e){
@@ -8659,10 +8690,13 @@ async function claudeBackend(){
     pull:async()=>{let s;try{s=await doc.get()}catch(e){throw dead(e)?{fatal:true,msg}:e}if(s.metadata&&s.metadata.fromCache)throw{};return s.exists?s.data():null},
     push:async d=>{try{await doc.set(d)}catch(e){throw dead(e)?{fatal:true,msg}:e}}});
   const mine='data/users/'+uid;
-  const main=port(db.doc(mine+'/progress')),daily=port(db.doc(mine+'/plan'));
+  const main=port(db.doc(mine+'/progress')),daily=port(db.doc(mine+'/plan')),notebook=port(db.doc(mine+'/notes'));
   return{name:'你的 Claude 账号',delay:8000,
-    pull:()=>Promise.all([main.pull(),HAS_PLAN?daily.pull():null]),
-    push:(a,b)=>Promise.all([a&&main.push(a),b&&daily.push(b)])};
+    async pull(){
+      const [a,b,n]=await Promise.all([main.pull(),HAS_PLAN?daily.pull():null,HAS_PLAN?notebook.pull():null]);
+      return [a,b,[],n?[{mine:true,entries:readNotes(n)}]:[]];
+    },
+    push:(a,b,n)=>Promise.all([a&&main.push(a),b&&daily.push(b),n&&notebook.push(n)])};
 }
 const GH_TOKEN='ielts-gh-token',GH_GIST='ielts-gh-gist',GH_LOGIN='ielts-gh-login',GH_FILE='ielts-progress.json',GH_PLAN='ielts-plan.json';
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
@@ -8677,7 +8711,7 @@ async function gh(token,method,path,body){
   if(!r.ok)throw{msg:`GitHub 暂时出错（${r.status}），稍后会再同步`};
   return r.status===204?null:r.json();
 }
-// 两份进度共用同一个 Gist。旧版只更新原文件，不会覆盖每日计划。
+// 旧版只更新它认识的文件。个人备注与两类学习进度分开存放。
 async function gistDoc(file,name){
   if(!file)return null;
   let text=file.content;
@@ -8689,6 +8723,7 @@ async function gistDoc(file,name){
   // 只在文件确实不存在时初始化，避免把读取失败或版本不兼容当成空进度。
   try{
     const d=JSON.parse(text);
+    if(name.startsWith('ielts-notes.'))return readNotes(d);
     if(!d||typeof d.r!=='string'||!Number.isSafeInteger(d.c)||d.c<0)throw Error();
     if(name===GH_PLAN){
       if(d.v!==1||!Number.isSafeInteger(d.st)||![30,40,50].includes(d.per)||typeof d.hold!=='boolean'||encodePlan(decodePlan(d.r))!==d.r)throw Error();
@@ -8703,24 +8738,30 @@ function githubBackend(token,id){
     device=Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>b.toString(16).padStart(2,'0')).join('');
     lsSet('ielts-gh-device',device);
   }
+  const noteFile='ielts-notes.'+device+'.json';
   return{name:'你的 GitHub',delay:20000,github:true,fatalHint:'，同步已停止：请到页面底部「多设备同步」里重新连接',
     async pull(){
       const g=await gh(token,'GET','/gists/'+id);
       if(!g.files||!g.files[GH_FILE])throw{invalid:true,msg:'GitHub 上缺少刷词进度文件，请检查同步用的 Gist。'};
-      const copies=[];
+      const copies=[],noteFiles=[];
       for(const [name,file] of Object.entries(g.files)){
+        if(HAS_PLAN&&/^ielts-notes\.[a-f0-9]{16}\.json$/.test(name)){
+          noteFiles.push({mine:name===noteFile,entries:await gistDoc(file,name)});
+          continue;
+        }
         const match=/^ielts-(progress|plan)\.[0-9a-f]{16}\.json$/.exec(name);
         if(!match)continue;
         if(match[1]==='progress')copies.push([await gistDoc(file,GH_FILE),null]);
         else if(HAS_PLAN)copies.push([null,await gistDoc(file,GH_PLAN)]);
       }
-      return [await gistDoc(g.files[GH_FILE],GH_FILE),HAS_PLAN?await gistDoc(g.files[GH_PLAN],GH_PLAN):null,copies];
+      return [await gistDoc(g.files[GH_FILE],GH_FILE),HAS_PLAN?await gistDoc(g.files[GH_PLAN],GH_PLAN):null,copies,noteFiles];
     },
-    push(progress,daily){
+    push(progress,daily,noteWrite){
       const files={};
       // 一次请求同时写入兼容旧版的共享文件和本机副本，不改动其他设备的副本。
       if(progress)files[GH_FILE]=files['ielts-progress.'+device+'.json']={content:JSON.stringify(progress)};
       if(daily)files[GH_PLAN]=files['ielts-plan.'+device+'.json']={content:JSON.stringify(daily)};
+      if(noteWrite)files[noteFile]={content:JSON.stringify(noteWrite)};
       return gh(token,'PATCH','/gists/'+id,{files});
     },
     onFatal:()=>{lsSet(GH_TOKEN,null);lsSet(GH_GIST,null);renderGh()}};
@@ -8746,7 +8787,7 @@ function renderGh(){
   if(connected){
     $('ghNumber').textContent='同步编号 '+gid.slice(-6).toUpperCase();
     const who=lsGet(GH_LOGIN);
-    box.innerHTML=`<p>这台设备已连接${who?'到 GitHub 账号 <b>'+escapeHtml(who)+'</b>':' GitHub'}。刷词、错词本${HAS_PLAN?'和「今日」的每日设置、看卡进度、自测与复习记录':''}会自动同步。页面打开时约每 20 秒检查一次新进度。请核对手机和电脑上方的同步编号，编号不同表示连接了不同的进度文件。</p>`+
+    box.innerHTML=`<p>这台设备已连接${who?'到 GitHub 账号 <b>'+escapeHtml(who)+'</b>':' GitHub'}。刷词、错词本${HAS_PLAN?'、个人备注和「今日」的学习进度':''}会自动同步。页面打开时约每 20 秒检查一次新进度。请核对手机和电脑上方的同步编号，编号不同表示连接了不同的进度文件。</p>`+
     (HAS_PLAN?`<p>「今日」按 <b id="ghZone">${escapeHtml(studyZone)}</b> 时间凌晨 4 点换日。上方同步时间按本机时间显示。</p>`:'')+
     `<p class="detail-note">每台设备在同一个 Gist 里单独保存一份学习记录，用于合并同时提交的进度。知道 Gist 完整链接的人也能读取记录，请勿分享链接。</p>`+
     `<div class="row"><button class="secondary" id="ghNow">立即同步</button><button class="secondary danger" id="ghOff">断开这台设备</button></div>`+
@@ -8754,7 +8795,7 @@ function renderGh(){
     $('ghNow').onclick=()=>{if(backend)syncNow()};
     $('ghOff').onclick=()=>{clearTimeout(refreshTimer);clearTimeout(syncTimer);syncTimer=0;syncDirty=false;lsSet(GH_TOKEN,null);lsSet(GH_GIST,null);lsSet(GH_LOGIN,null);backend=null;setSync('进度保存在这台设备的浏览器里');renderGh()};
   }else{
-    box.innerHTML=`<p>把刷词、错词本${HAS_PLAN?'和「今日」计划的进度':''}存到你 GitHub 账号下的不公开列出的 Gist。知道完整链接的人也能读取记录，请勿分享链接。各设备请用同一账号${HAS_PLAN?'，并打开支持「今日」同步的新版网页':''}。每台设备只需设置一次。</p>`+
+    box.innerHTML=`<p>把刷词、错词本${HAS_PLAN?'、个人备注和「今日」计划的进度':''}存到你 GitHub 账号下的不公开列出的 Gist。知道完整链接的人也能读取记录，请勿分享链接。各设备请用同一账号${HAS_PLAN?'，并打开支持「今日」同步的新版网页':''}。每台设备只需设置一次。</p>`+
     `<ol><li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=%E9%9B%85%E6%80%9D%E8%AF%8D%E6%B1%87%E5%BF%AB%E5%88%B7" target="_blank" rel="noopener">打开 GitHub 生成密钥的页面</a>（已勾好 gist 权限）</li><li>选好有效期，点页面最下面的 <b>Generate token</b>，复制以 <code>ghp_</code> 开头的那串</li><li>粘贴到下面，点「连接」</li></ol>`+
     `<input class="field" id="ghToken" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 ghp_ 开头的密钥"><button class="primary" id="ghConnect">连接</button><p class="status" id="ghStatus"></p>`;
     $('ghConnect').onclick=connectGh;
@@ -9037,6 +9078,130 @@ function markWord(en,word){
   const esc=word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),stem=word.length>4&&/[ey]$/.test(word)?esc.slice(0,-1):esc;
   return escapeHtml(en).replace(new RegExp('\\b('+stem+'[a-z]*)','i'),'<mark>$1</mark>');
 }
+// 每条个人备注单独编号。删除后保留空文本标记，离线设备再次上线时不会恢复已删内容。
+const NOTES_KEY='ielts-card-notes-v1';
+let notes={},noteEdit=null,notesReadable=true;
+function readNotes(doc){
+  if(!doc||doc.v!==1||!doc.entries||typeof doc.entries!=='object'||Array.isArray(doc.entries))throw Error('Invalid notes');
+  const entries={};
+  for(const [id,n] of Object.entries(doc.entries)){
+    if(!/^[0-9a-f]{24}$/.test(id)||!n||!Number.isSafeInteger(n.card)||typeof n.text!=='string'||!Number.isSafeInteger(n.t)||n.t<1||n.t>8640000000000000)throw Error('Invalid note');
+    entries[id]={card:n.card,text:n.text,t:n.t};
+  }
+  return entries;
+}
+if(HAS_PLAN){
+  try{const raw=lsGet(NOTES_KEY);if(raw)notes=readNotes(JSON.parse(raw))}
+  catch(e){notesReadable=false;$('notice').textContent='无法读取本机的个人备注。为保护原文，已暂停写入备注。'}
+}
+function storeNotes(entries){
+  if(!notesReadable)return false;
+  try{localStorage.setItem(NOTES_KEY,JSON.stringify({v:1,entries}));return true}catch(e){return false}
+}
+function newerNote(a,b){
+  if(!a)return b;if(!b)return a;
+  if(!a.text&&b.text)return a;
+  if(a.text&&!b.text)return b;
+  return b.t>a.t||b.t===a.t&&b.text>a.text?b:a;
+}
+function sameNote(a,b){return !!a&&!!b&&a.t===b.t&&a.card===b.card&&a.text===b.text}
+function mergeNotes(files){
+  if(!notesReadable)return null;
+  const remote={};let mine={};
+  for(const file of files){
+    if(file.mine)mine=file.entries;
+    for(const [id,n] of Object.entries(file.entries))remote[id]=newerNote(remote[id],n);
+  }
+  let changed=false,push=false;
+  for(const [id,n] of Object.entries(remote)){
+    const result=newerNote(notes[id],n);
+    if(!sameNote(result,notes[id])){notes[id]=result;changed=true}
+  }
+  if(changed){
+    if(!storeNotes(notes))$('notice').textContent='云端备注已读取，但未能保存到本机。请检查浏览器存储空间。';
+    refreshNotes();
+  }
+  // 只写本设备有变动的备注。两台设备同时添加时，不会用整本笔记互相覆盖。
+  const entries={...mine};
+  for(const [id,n] of Object.entries(notes)){
+    if(!sameNote(remote[id],n)||mine[id]&&!sameNote(mine[id],n)){entries[id]=n;push=true}
+  }
+  return push?{v:1,entries}:null;
+}
+function visibleNotes(){
+  return Object.entries(notes).filter(([,n])=>n.text&&CARD.has(n.card)).sort((a,b)=>b[1].t-a[1].t||a[0].localeCompare(b[0]));
+}
+function noteHtml([id,n],withWord){
+  const word=escapeHtml(CARD.get(n.card).w);
+  return `<article class="noteItem">${withWord?`<b class="noteWord en" lang="en">${word}</b>`:''}<div class="noteText">${escapeHtml(n.text)}</div>`+
+    `<div class="noteRow"><time>${hhmm(n.t)}</time><span><button type="button" class="noteAction" data-note-edit="${id}">编辑</button><button type="button" class="noteAction danger" data-note-delete="${id}">删除</button></span></div></article>`;
+}
+function cardNotesHtml(card){return visibleNotes().filter(([,n])=>n.card===card).map(row=>noteHtml(row,false)).join('')}
+function refreshNotes(){
+  const list=visibleNotes(),card=$('cardNotes');
+  $('noteCount').textContent=list.length;
+  if(card)card.innerHTML=cardNotesHtml(Number(card.dataset.card));
+  if(!$('notesBook').open)return;
+  const q=$('noteSearch').value.trim().toLowerCase();
+  const found=list.filter(([,n])=>!q||CARD.get(n.card).w.toLowerCase().includes(q)||n.text.toLowerCase().includes(q));
+  $('noteResults').innerHTML=found.length?found.map(row=>noteHtml(row,true)).join(''):
+    `<p class="small">${list.length?'没有找到匹配的备注。':'在「今日」的单词卡片上点「写备注」，就能在这里一起查看。'}</p>`;
+}
+function noteError(msg){$('noteError').hidden=false;$('noteError').textContent=msg}
+function openNote(card,id,remove){
+  const orig=id?notes[id]:null;
+  if(!CARD.has(card)||id&&!orig?.text)return;
+  cancelAdvance();
+  noteEdit={card,id,remove,orig};
+  $('noteWord').textContent=CARD.get(card).w;
+  $('noteTitle').textContent=remove?'删除这条备注？':orig?'编辑备注':'写备注';
+  $('noteInput').value=remove?'':orig?.text||'';
+  $('noteInput').hidden=remove;
+  $('notePreview').hidden=!remove;$('notePreview').textContent=remove?orig.text:'';
+  $('noteError').hidden=true;
+  $('noteOK').textContent=remove?'确认删除':'保存';
+  $('noteOK').classList.toggle('remove',remove);
+  $('noteHint').textContent=remove?'同步后，其他设备也会移除这条个人备注。'+(inClaude?'':'GitHub 历史版本可能保留原文。'):
+    inClaude?'保存到本机，连接 Claude 账号后同步。':'保存到本机，连接 GitHub 后同步。知道 Gist 完整链接的人可以读到备注，请勿填写敏感信息。';
+  $('noteDialog').showModal();$(remove?'noteCancel':'noteInput').focus();
+}
+function closeNote(){
+  $('noteDialog').close();noteEdit=null;$('noteInput').value='';$('notePreview').textContent='';
+}
+$('noteForm').onsubmit=e=>{
+  e.preventDefault();
+  if(!noteEdit)return;
+  const {card,id,remove,orig}=noteEdit;
+  const text=remove?'':$('noteInput').value.trim();
+  if(!remove&&!text){
+    noteError(id?'请输入内容，或取消编辑后点「删除」。':'请先写下内容。');
+    $('noteInput').addEventListener('input',()=>{$('noteError').hidden=true},{once:true});
+    $('noteInput').focus();return;
+  }
+  if(id&&!sameNote(orig,notes[id])){
+    if(remove){noteError('这条备注已在其他设备上改动。请取消后核对最新内容。');return}
+    noteEdit.id=null;noteEdit.orig=null;$('noteOK').textContent='另存为新备注';
+    noteError('另一台设备已修改或删除原备注。你的文字还在，可以另存为新备注。');return;
+  }
+  if(orig&&text===orig.text){closeNote();return}
+  const key=id||Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');
+  const next={...notes,[key]:{card,text,t:Math.max(Date.now(),(orig?.t||0)+1)}};
+  if(!storeNotes(next)){noteError('未能保存到本机，请先复制内容并检查浏览器存储空间。');return}
+  notes=next;closeNote();refreshNotes();
+  if(backend)syncNow();
+};
+$('noteCancel').onclick=closeNote;
+$('noteDialog').oncancel=e=>{e.preventDefault();closeNote()};
+$('noteSearch').oninput=refreshNotes;
+$('notesBook').addEventListener('toggle',refreshNotes);
+function noteClick(e){
+  const b=e.target.closest('button');if(!b)return;
+  const {noteAdd,noteEdit,noteDelete}=b.dataset,id=noteEdit||noteDelete;
+  if(noteAdd)openNote(Number(noteAdd),null,false);
+  else if(id&&notes[id])openNote(notes[id].card,id,!!noteDelete);
+}
+$('app').addEventListener('click',noteClick);
+$('notesBook').addEventListener('click',noteClick);
 function cardHtml(c){
   const kin=c.g==null?[]:KIN.get(c.g).filter(x=>x!==c),root=c.g==null?null:ROOTS[c.g],rows=[];
   if(c.b)rows.push(['拆解',escapeHtml(c.b)]);
@@ -9044,7 +9209,7 @@ function cardHtml(c){
   else if(c.k)rows.push(['同根',`<span class="small">你认识的：</span>${escapeHtml(c.k)}`]);
   rows.push(['例句',c.e.map(([en,cn])=>`<span class="en">${markWord(en,c.w)}</span><br><span class="small">${escapeHtml(cn)}</span>`).join('<br>')]);
   if(c.x)rows.push(['备注',escapeHtml(c.x)]);
-  return`<div class="wcard"><p class="mean">${c.i.map(id=>escapeHtml(BY_ID.get(id).mean)).join('<br>')}</p><dl>${rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`;
+  return`<div class="wcard"><p class="mean">${c.i.map(id=>escapeHtml(BY_ID.get(id).mean)).join('<br>')}</p><dl>${rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><section class="personal" aria-label="我的备注"><div class="noteHead"><span>我的备注</span><button type="button" class="noteAction" data-note-add="${c.id}">＋ 写备注</button></div><div id="cardNotes" data-card="${c.id}">${cardNotesHtml(c.id)}</div></section></div>`;
 }
 function wordHtml(c,sense,hint){
   const w=BY_ID.get(sense),snd=canSay(c.w);
@@ -9137,6 +9302,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('online',()=>{if(backend&&backend.github)syncNow()});
 window.addEventListener('pagehide',flush);
+if(HAS_PLAN){$('notesBook').hidden=false;refreshNotes()}
 if(SHOW_PLAN){$('todayBtn').hidden=false;$('nav').className='four';$('planHelp').hidden=false}
 if(CLIP.size){$('sayHelp').hidden=false;$('sayHelp0').hidden=true}
 render();
