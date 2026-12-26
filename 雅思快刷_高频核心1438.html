@@ -240,10 +240,36 @@ kbd{font-family:inherit;border:1px solid var(--line);border-radius:4px;padding:0
 @media(max-width:359px){.wordline.has-say::before{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
+
+<style>
+/* 切换词库只负责导航，不修改任何学习数据。 */
+claude-header{gap:8px;flex-wrap:wrap}
+claude-header .brand,claude-header .deck-switch{white-space:nowrap}
+.deck-switch{display:inline-flex;align-items:center;gap:5px;margin-right:auto;min-height:44px;text-decoration:none;color:var(--accent);border-radius:10px;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;touch-action:manipulation}
+.deck-switch span{display:inline-flex;align-items:center;gap:5px;padding:7px 9px;background:var(--accent-soft);border-radius:9px}
+.deck-switch svg{width:15px;height:15px}
+.deck-switch:is(:hover,:focus-visible) span{background:var(--accent);color:var(--accent-ink)}
+@media(max-width:410px){
+  claude-header .brand{gap:7px}
+  claude-header .mark{width:33px;height:33px;border-radius:10px;font-size:19px}
+  claude-header .brand h1{font-size:18px}
+  claude-header #ghQuick{padding-inline:9px;font-size:13px}
+  .deck-switch span{padding-inline:7px}
+}
+@media(max-width:370px){
+  claude-header .mark{display:none}
+  claude-header .brand h1{font-size:17px}
+  claude-header{gap:5px}
+}
+@media(max-width:335px){
+  .deck-switch span{gap:3px;padding-inline:5px;font-size:12px}
+  claude-header #ghQuick{padding-inline:6px}
+}
+</style>
 </head>
 <body>
 <main>
-<claude-header><div class="brand"><span class="mark" aria-hidden="true">雅</span><h1>雅思快刷 <span class="edition">1438</span></h1></div><button type="button" id="ghQuick" hidden>连接 GitHub</button></claude-header>
+<claude-header><div class="brand"><span class="mark" aria-hidden="true">雅</span><h1>雅思快刷</h1></div><a class="deck-switch" href="./index.html#choose" aria-label="当前 1438 词版，切换词库"><span>1438 词<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg>切换</span></a><button type="button" id="ghQuick" hidden>连接 GitHub</button></claude-header>
 <div id="ghInfo" hidden><span id="ghNumber"></span><span id="ghBrief"></span></div>
 <div id="notice"></div>
 <nav aria-label="页面" id="nav"><button id="todayBtn" aria-pressed="false" hidden>今日</button><button id="homeBtn" aria-pressed="true">章节</button><button id="quizBtn" aria-pressed="false">刷词</button><button id="wrongBtn" aria-pressed="false">错词本 <span id="wrongCount">0</span></button></nav>
@@ -716,7 +742,7 @@ function arm(btn,label,run){
   btn.timer=setTimeout(()=>{if(armed===btn){btn.textContent=label;armed=null}},4000);
 }
 document.addEventListener('keydown',e=>{
-  if($('noteDialog').open||e.target.closest?.('.personal,#notesBook'))return;
+  if($('noteDialog').open||e.target.closest?.('.personal,#notesBook,.deck-switch'))return;
   if(state.screen!=='quiz'&&state.screen!=='plan'||e.metaKey||e.ctrlKey||e.altKey)return;
   const t=e.target;if(t&&(t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.tagName==='INPUT'||t.tagName==='SUMMARY'))return;
   if(state.screen==='plan')return planKey(e);
